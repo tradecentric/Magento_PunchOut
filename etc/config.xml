@@ -9,6 +9,9 @@
             <security>
                 <punchout_active>1</punchout_active>
                 <punchout_encrypt>0</punchout_encrypt>
+                <punchout_require_signature>1</punchout_require_signature>
+                <!-- CN-1632 TODO before release: TradeCentric's production Ed25519 public key (base64) -->
+                <punchout_signature_public_key></punchout_signature_public_key>
                 <punchout_encryption_key backend_model="Magento\Config\Model\Config\Backend\Encrypted" />
                 <punchout_validate_session>0</punchout_validate_session>
                 <punchout_validate_session_url>https://connect.punchout2go.com/gateway/link/session/id/{pos}</punchout_validate_session_url>

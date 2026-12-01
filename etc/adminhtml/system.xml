@@ -48,6 +48,18 @@
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Allow PunchOut at the selected scope.</comment>
                 </field>
+                <field id="punchout_require_signature" translate="label comment" type="select" sortOrder="15" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Require Signed PunchOut Requests</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment><![CDATA[Only accept PunchOut logins signed by TradeCentric. <strong>Turning this off lets anyone who can reach this store log in as any customer.</strong> Only turn off if TradeCentric support asks you to.]]></comment>
+                </field>
+                <field id="punchout_signature_public_key" translate="label comment" type="text" sortOrder="16" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>TradeCentric Signing Public Key</label>
+                    <comment>Provided by TradeCentric. Only change if TradeCentric asks you to.</comment>
+                    <depends>
+                        <field id="punchout_require_signature">1</field>
+                    </depends>
+                </field>
                 <field id="punchout_encrypt" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>PunchOut Encrypt</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
