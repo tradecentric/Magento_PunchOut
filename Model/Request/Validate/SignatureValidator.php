@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 namespace Punchout2Go\Punchout\Model\Request\Validate;
 
-use Magento\Framework\App\Request\Http as HttpRequest;
+use Magento\Framework\UrlInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Psr\Log\LoggerInterface;
 use Punchout2Go\Punchout\Api\SessionInterface;
@@ -31,9 +32,9 @@ class SignatureValidator
     protected $helper;
 
     /**
-     * @var HttpRequest
+     * @var StoreManagerInterface
      */
-    protected $request;
+    protected $storeManager;
 
     /**
      * @var LoggerInterface
@@ -49,18 +50,18 @@ class SignatureValidator
 
     /**
      * @param Data $helper
-     * @param HttpRequest $request
+     * @param StoreManagerInterface $storeManager
      * @param LoggerInterface $logger
      * @param int $maxAge
      */
     public function __construct(
         Data $helper,
-        HttpRequest $request,
+        StoreManagerInterface $storeManager,
         LoggerInterface $logger,
         int $maxAge = 300
     ) {
         $this->helper = $helper;
-        $this->request = $request;
+        $this->storeManager = $storeManager;
         $this->logger = $logger;
         $this->maxAge = $maxAge;
     }
@@ -96,16 +97,24 @@ class SignatureValidator
             $this->reject('missing or malformed signature');
         }
 
-        $message = $this->buildMessage([
-            $timestamp,
-            strtolower((string) $this->request->getHttpHost()),
-            $pos,
-            $this->getString($rawParams, SessionInterface::RETURN_URL),
-            $this->getString($rawParams, SessionInterface::IV_PARAM),
-            $this->getString($rawParams, SessionInterface::PARAMS),
-        ]);
-
-        if (!sodium_crypto_sign_verify_detached($signature, $message, $publicKey)) {
+        // The signature must be for one of this store's own configured addresses,
+        // not whatever Host header the request claims.
+        $verified = false;
+        foreach ($this->getStoreHosts() as $host) {
+            $message = $this->buildMessage([
+                $timestamp,
+                $host,
+                $pos,
+                $this->getString($rawParams, SessionInterface::RETURN_URL),
+                $this->getString($rawParams, SessionInterface::IV_PARAM),
+                $this->getString($rawParams, SessionInterface::PARAMS),
+            ]);
+            if (sodium_crypto_sign_verify_detached($signature, $message, $publicKey)) {
+                $verified = true;
+                break;
+            }
+        }
+        if (!$verified) {
             $this->reject('signature does not match');
         }
     }
@@ -123,6 +132,26 @@ class SignatureValidator
             $message .= "\n" . strlen($value) . ':' . $value;
         }
         return $message;
+    }
+
+    /**
+     * Hosts of the current store's configured base URLs (secure and unsecure).
+     *
+     * @return string[]
+     */
+    protected function getStoreHosts(): array
+    {
+        $store = $this->storeManager->getStore();
+        $hosts = [];
+        foreach ([UrlInterface::URL_TYPE_WEB, UrlInterface::URL_TYPE_LINK] as $type) {
+            foreach ([true, false] as $secure) {
+                $host = parse_url((string) $store->getBaseUrl($type, $secure), PHP_URL_HOST);
+                if (is_string($host) && $host !== '') {
+                    $hosts[strtolower($host)] = true;
+                }
+            }
+        }
+        return array_keys($hosts);
     }
 
     /**
