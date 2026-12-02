@@ -17,14 +17,5 @@
             "PUNCHOUT_QUOTE_QUOTE_ID_QUOTE_ENTITY_ID": true,
             "PUNCHOUT_QUOTE_PUNCHOUT_QUOTE_ID": true
         }
-    },
-    "punchout_used_session": {
-        "column": {
-            "pos_hash": true,
-            "created_at": true
-        },
-        "constraint": {
-            "PRIMARY": true
-        }
     }
 }

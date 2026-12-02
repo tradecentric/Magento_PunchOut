@@ -20,12 +20,4 @@
             <column name="punchout_quote_id"/>
         </constraint>
     </table>
-    <table name="punchout_used_session" resource="default" engine="innodb"
-           comment="PunchOut session ids already used to start a session (CN-1635)">
-        <column xsi:type="varchar" name="pos_hash" nullable="false" length="64" comment="SHA-256 of the PunchOut session id"/>
-        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="First Used At"/>
-        <constraint xsi:type="primary" referenceId="PRIMARY">
-            <column name="pos_hash"/>
-        </constraint>
-    </table>
 </schema>
