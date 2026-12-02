@@ -329,6 +329,7 @@
     <type name="Punchout2Go\Punchout\Model\Transfer\QuoteDataHandlers\Shipping\AddressMapper">
         <arguments>
             <argument name="addressMap" xsi:type="array"></argument>
+            <argument name="allowedFields" xsi:type="array"></argument>
         </arguments>
     </type>
 
