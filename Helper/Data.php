@@ -17,6 +17,8 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
     const XML_PATH_IS_VALIDATE_SESSION = 'punchout2go_punchout/security/punchout_validate_session';
     const XML_PATH_VALIDATE_SESSION_URL = 'punchout2go_punchout/security/punchout_validate_session_url';
     const XML_PATH_IS_SESSION_ENCRYPTED = 'punchout2go_punchout/security/punchout_encrypt';
+    const XML_PATH_REQUIRE_SIGNATURE = 'punchout2go_punchout/security/punchout_require_signature';
+    const XML_PATH_SIGNATURE_PUBLIC_KEY = 'punchout2go_punchout/security/punchout_signature_public_key';
     const XML_PATH_SESSION_ENCRYPTION_KEY = 'punchout2go_punchout/security/punchout_encryption_key';
     const XML_PATH_CUSTOMER_SESSION_TYPE = 'punchout2go_punchout/session/type';
     const XML_PATH_AUTO_CREATE_USER = 'punchout2go_punchout/customer/auto_create_user';
@@ -58,6 +60,34 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
     {
         return $this->scopeConfig->isSetFlag(
             static::XML_PATH_IS_LOG,
+            ScopeInterface::SCOPE_STORE,
+            $store
+        );
+    }
+
+    /**
+     * @param null $store
+     * @return bool
+     */
+    public function isSignatureRequired($store = null)
+    {
+        return $this->scopeConfig->isSetFlag(
+            static::XML_PATH_REQUIRE_SIGNATURE,
+            ScopeInterface::SCOPE_STORE,
+            $store
+        );
+    }
+
+    /**
+     * TradeCentric's Ed25519 public key, base64.
+     *
+     * @param null $store
+     * @return string
+     */
+    public function getSignaturePublicKey($store = null)
+    {
+        return (string) $this->scopeConfig->getValue(
+            static::XML_PATH_SIGNATURE_PUBLIC_KEY,
             ScopeInterface::SCOPE_STORE,
             $store
         );
@@ -235,11 +265,12 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
 
     /**
      * @param string $sessionId
-     * @return mixed[]|string|string[]|null
+     * @return string
      */
     public function getRemoteInfoUrl(string $sessionId = '')
     {
-        return preg_replace('/{pos}/', $sessionId, (string) $this->getValidateSessionUrl());
+        // CN-1635: encode the session id so it can't change the lookup URL's path or query.
+        return str_replace('{pos}', rawurlencode($sessionId), (string) $this->getValidateSessionUrl());
     }
 
     /**
