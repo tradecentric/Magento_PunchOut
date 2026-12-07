@@ -3,10 +3,14 @@ declare(strict_types=1);
 
 namespace Punchout2Go\Punchout\Model;
 
+use Magento\Framework\Exception\AuthorizationException;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Quote\Api\CartRepositoryInterface;
+use Psr\Log\LoggerInterface;
 use Punchout2Go\Punchout\Api\PunchoutQuoteTransferInterface;
+use Punchout2Go\Punchout\Api\SessionInterface;
 use Punchout2Go\Punchout\Api\TransferCartDataInterface;
+use Punchout2Go\Punchout\Helper\Data as DataHelper;
 
 /**
  * Class PunchoutQuoteTransfer
@@ -30,19 +34,43 @@ class PunchoutQuoteTransfer implements PunchoutQuoteTransferInterface
     protected $transferFactory;
 
     /**
+     * @var SessionInterface
+     */
+    protected $session;
+
+    /**
+     * @var DataHelper
+     */
+    protected $helper;
+
+    /**
+     * @var LoggerInterface
+     */
+    protected $logger;
+
+    /**
      * PunchoutQuoteTransfer constructor.
      * @param CartRepositoryInterface $quoteRepository
      * @param \Punchout2Go\Punchout\Api\PunchoutQuoteRepositoryInterface $punchoutQuoteRepository
      * @param Transfer\QuoteTransferDataFactory $transferFactory
+     * @param SessionInterface $session
+     * @param DataHelper $helper
+     * @param LoggerInterface $logger
      */
     public function __construct(
         \Magento\Quote\Api\CartRepositoryInterface $quoteRepository,
         \Punchout2Go\Punchout\Api\PunchoutQuoteRepositoryInterface $punchoutQuoteRepository,
-        \Punchout2Go\Punchout\Model\Transfer\QuoteTransferDataFactory $transferFactory
+        \Punchout2Go\Punchout\Model\Transfer\QuoteTransferDataFactory $transferFactory,
+        SessionInterface $session,
+        DataHelper $helper,
+        LoggerInterface $logger
     ) {
         $this->quoteRepository = $quoteRepository;
         $this->transferFactory = $transferFactory;
         $this->punchoutQuoteRepository = $punchoutQuoteRepository;
+        $this->session = $session;
+        $this->helper = $helper;
+        $this->logger = $logger;
     }
 
     /**
@@ -53,6 +81,7 @@ class PunchoutQuoteTransfer implements PunchoutQuoteTransferInterface
      */
     public function getTransferData(string $punchoutQuoteId): TransferCartDataInterface
     {
+        $this->assertCallerOwnsSession($punchoutQuoteId);
         try {
             $punchoutQuote = $this->punchoutQuoteRepository->getByPunchoutId($punchoutQuoteId);
             $quote = $this->quoteRepository->get($punchoutQuote->getQuoteId());
@@ -71,5 +100,28 @@ class PunchoutQuoteTransfer implements PunchoutQuoteTransferInterface
         } catch (\Exception $e) {
             throw new LocalizedException(__('Something went wrong, please, try again later'));
         }
+    }
+
+    /**
+     * Transfer data belongs only to the browser whose store session holds that PunchOut session.
+     *
+     * @param string $punchoutQuoteId
+     * @return void
+     * @throws AuthorizationException
+     */
+    private function assertCallerOwnsSession(string $punchoutQuoteId): void
+    {
+        if (!$this->helper->isTransferSessionCheck()) {
+            return;
+        }
+        $callerSessionId = $this->session->getPunchoutSessionId();
+        if ($callerSessionId !== '' && hash_equals($callerSessionId, $punchoutQuoteId)) {
+            return;
+        }
+        $this->logger->warning(
+            'PunchOut cart transfer refused: the requested session is not the caller\'s PunchOut session.',
+            ['caller_has_punchout_session' => $callerSessionId !== '']
+        );
+        throw new AuthorizationException(__('The cart can\'t be transferred from this session.'));
     }
 }

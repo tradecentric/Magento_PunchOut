@@ -67,6 +67,11 @@
                     <label>PunchOut Validate Session URL</label>
                     <comment>TradeCentric URL for validating the session (PunchOut Validate Session must be enabled).</comment>
                 </field>
+                <field id="transfer_session_check" translate="label comment" type="select" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Limit Cart Transfer to the Shopper's Session</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Return cart transfer data only to the browser that owns the PunchOut session. Turn off only temporarily, for a frontend that calls the transfer API without the store session cookie; refused transfers are logged.</comment>
+                </field>
             </group>
             <group id="site" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Site Behaviors</label>

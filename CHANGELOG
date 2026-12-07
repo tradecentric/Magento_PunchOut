@@ -1,5 +1,11 @@
 TradeCentric - PunchOut
 ===========
+### 3.1.23 (unreleased)
+* CN-1636: Cart transfer data is returned only to the shopper's own PunchOut session; new setting Security > Limit Cart Transfer to the Shopper's Session (default Yes) can turn the check off temporarily, and refused transfers are logged
+* CN-1636: Transferred addresses include only the standard address fields plus the configured address map; more fields can be added through the AddressMapper allowedFields argument
+* CN-1636: Exclude POSID in Redirect now defaults to Yes, so the session id is no longer added to the start redirect URL unless a store has set it to No
+* CN-1636: The punchout_session_key cookie is now HttpOnly, so storefront scripts can no longer read it
+
 ### 3.1.22 (2026-11-12)
 * PBR-2775: Fixed Ariba Level 2 and Edit/Inspect sessions failing at session start
 
