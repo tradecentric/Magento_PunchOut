@@ -65,9 +65,20 @@ class AddressMapper
         $this->addressMap = $addressMap;
         $this->allowedFields = array_values(array_unique(array_merge(
             self::DEFAULT_ALLOWED_FIELDS,
-            array_values(array_filter($allowedFields, 'is_string'))
+            array_values(array_filter($allowedFields, [$this, 'isFieldName']))
         )));
         $this->logger = $logger;
+    }
+
+    /**
+     * An empty name would make getData() return the whole address record.
+     *
+     * @param mixed $field
+     * @return bool
+     */
+    private function isFieldName($field): bool
+    {
+        return is_string($field) && trim($field) !== '';
     }
 
     /**
@@ -84,6 +95,9 @@ class AddressMapper
         foreach ($this->addressMap as $destination => $field) {
             if (is_object($field) && ($field instanceof AddressFieldInterface)) {
                 $result[$destination] = $field->handle($address);
+                continue;
+            }
+            if (!$this->isFieldName($field)) {
                 continue;
             }
             $result[$destination] = $address->getData($field);
