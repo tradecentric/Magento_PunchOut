@@ -68,6 +68,22 @@
                     <comment>TradeCentric URL for validating the session (PunchOut Validate Session must be enabled).</comment>
                 </field>
             </group>
+            <group id="return_url" translate="label" type="text" sortOrder="26" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                <label>Return URL Check</label>
+                <field id="check_mode" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Return URL Check</label>
+                    <source_model>Punchout2Go\Punchout\Model\Config\Source\ReturnUrlCheckMode</source_model>
+                    <comment>Checks the URL the store returns the shopper and cart to. Log Only records return URLs that are not allowed and still uses them. Enforce refuses them: the session does not start, the cart is not transferred, and closing the session goes to the store home page.</comment>
+                </field>
+                <field id="gateway_domains" translate="label comment" type="textarea" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>TradeCentric Gateway Domains</label>
+                    <comment>One per line. An https return URL on one of these domains or any of its subdomains is allowed when its path starts with /gateway/link/return/.</comment>
+                </field>
+                <field id="additional_hosts" translate="label comment" type="textarea" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Additional Allowed Hosts</label>
+                    <comment>One per line, for integrations that do not return through the TradeCentric Gateway. An https return URL whose host is exactly one of these is allowed, with any path. Wildcards are not supported: enter each host in full (*.example.com is read as example.com only).</comment>
+                </field>
+            </group>
             <group id="site" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Site Behaviors</label>
                 <field id="punchout_only" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">

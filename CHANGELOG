@@ -1,5 +1,8 @@
 TradeCentric - PunchOut
 ===========
+### 3.2.0 (unreleased)
+* CN-1638: Added the Return URL Check (Stores > Configuration > TradeCentric > Punchout > Return URL Check). The return URL must be https on a TradeCentric Gateway domain, under the Gateway return path, or exactly one of the Additional Allowed Hosts. Log Only (the default) records return URLs that fail the check and still uses them; Enforce refuses them at session start, close and cart transfer.
+
 ### 3.1.22 (2026-11-12)
 * PBR-2775: Fixed Ariba Level 2 and Edit/Inspect sessions failing at session start
 

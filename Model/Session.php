@@ -29,6 +29,7 @@ use Punchout2Go\Punchout\Api\PunchoutQuoteRepositoryInterface;
 use Punchout2Go\Punchout\Api\SessionContainerInterface;
 use Punchout2Go\Punchout\Api\SessionContainerInterfaceFactory;
 use Punchout2Go\Punchout\Api\SessionInterface;
+use Punchout2Go\Punchout\Model\ReturnUrl\Validator as ReturnUrlValidator;
 use Punchout2Go\Punchout\Model\System\Config\Source\Login;
 
 /**
@@ -100,6 +101,11 @@ class Session extends SessionManager implements SessionInterface
     protected $punchoutQuoteInterfaceFactory;
 
     /**
+     * @var ReturnUrlValidator
+     */
+    private $returnUrlValidator;
+
+    /**
      * @var PunchoutQuoteInterface|null
      */
     protected $punchoutSession = null;
@@ -136,6 +142,7 @@ class Session extends SessionManager implements SessionInterface
      * @param PunchoutQuoteRepositoryInterface $punchoutQuoteRepository
      * @param PunchoutQuoteInterfaceFactory $punchoutQuoteInterfaceFactory
      * @param SessionStartChecker|null $sessionStartChecker
+     * @param ReturnUrlValidator|null $returnUrlValidator
      * @throws \Magento\Framework\Exception\SessionException
      */
     public function __construct(
@@ -164,8 +171,11 @@ class Session extends SessionManager implements SessionInterface
         CustomerInterfaceFactory $customerDataFactory,
         PunchoutQuoteRepositoryInterface $punchoutQuoteRepository,
         PunchoutQuoteInterfaceFactory $punchoutQuoteInterfaceFactory,
-        ?SessionStartChecker $sessionStartChecker = null
+        ?SessionStartChecker $sessionStartChecker = null,
+        ?ReturnUrlValidator $returnUrlValidator = null
     ) {
+        $this->returnUrlValidator = $returnUrlValidator
+            ?: \Magento\Framework\App\ObjectManager::getInstance()->get(ReturnUrlValidator::class);
         $this->logger = $logger;
         $this->preLoginCollector = $preLoginCollector;
         $this->postLoginCollector = $postLoginCollector;
@@ -204,6 +214,13 @@ class Session extends SessionManager implements SessionInterface
     {
         if (!$this->helper->isPunchoutActive()) {
             throw new LocalizedException(__('PunchOut is not active at this scope.'));
+        }
+
+        $returnUrl = (string) ($params[static::RETURN_URL] ?? '');
+        if ($returnUrl !== ''
+            && !$this->returnUrlValidator->isUsable($returnUrl, ReturnUrlValidator::CONTEXT_SESSION_START)
+        ) {
+            throw new SessionException(__('PunchOut session request is invalid.'));
         }
 
         $this->storage->setData($params);

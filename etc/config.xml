@@ -13,6 +13,12 @@
                 <punchout_validate_session>0</punchout_validate_session>
                 <punchout_validate_session_url>https://connect.punchout2go.com/gateway/link/session/id/{pos}</punchout_validate_session_url>
             </security>
+            <return_url>
+                <check_mode>warn</check_mode>
+                <gateway_domains>tradecentric.com
+punchout2go.com</gateway_domains>
+                <additional_hosts></additional_hosts>
+            </return_url>
             <site>
                 <punchout_only>0</punchout_only>
 <!--                <punchout_only_http_status_code>403</punchout_only_http_status_code>  -->
