@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Punchout2Go\Punchout\Block;
 
 use Magento\Framework\View\Element\Template;
+use Punchout2Go\Punchout\Model\ReturnUrl\Validator as ReturnUrlValidator;
 
 /**
  * Class Transfer
@@ -41,6 +42,11 @@ class Transfer extends \Magento\Framework\View\Element\Template
     protected $messageManager;
 
     /**
+     * @var ReturnUrlValidator
+     */
+    private $returnUrlValidator;
+
+    /**
      * Transfer constructor.
      * @param Template\Context $context
      * @param \Punchout2Go\Punchout\Helper\Session $sessionHelper
@@ -58,8 +64,11 @@ class Transfer extends \Magento\Framework\View\Element\Template
         \Punchout2Go\Punchout\Helper\Data $dataHelper,
         \Magento\Checkout\Model\Session $checkoutSession,
         \Magento\Framework\Message\ManagerInterface $messageManager,
-        array $data = []
+        array $data = [],
+        ?ReturnUrlValidator $returnUrlValidator = null
     ) {
+        $this->returnUrlValidator = $returnUrlValidator
+            ?: \Magento\Framework\App\ObjectManager::getInstance()->get(ReturnUrlValidator::class);
         $this->transferHelper = $transferHelper;
         $this->sessionHelper = $sessionHelper;
         $this->jsonSerializer = $jsonSerializer;
@@ -78,10 +87,20 @@ class Transfer extends \Magento\Framework\View\Element\Template
         return $this->jsonSerializer->serialize([
             'account' => $this->transferHelper->getApiKey(),
             'session_id' => $this->punchoutSession->getPunchoutSessionId(),
-            'return_url' => $this->punchoutSession->getReturnUrl()
+            'return_url' => $this->getUsableReturnUrl()
         ]);
     }
 	
+    /**
+     * The session's return URL, or none when the Return URL Check would refuse it.
+     */
+    private function getUsableReturnUrl(): string
+    {
+        $returnUrl = $this->punchoutSession->getReturnUrl();
+
+        return $this->returnUrlValidator->isRefused($returnUrl) ? '' : $returnUrl;
+    }
+
     /**
      * @return bool|string
      */

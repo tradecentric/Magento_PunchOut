@@ -7,6 +7,7 @@ use Magento\Framework\Exception\LocalizedException;
 use Punchout2Go\Punchout\Api\CartDataInterface;
 use Punchout2Go\Punchout\Api\CartDataInterfaceFactory;
 use Punchout2Go\Punchout\Api\TransferCartDataInterface;
+use Punchout2Go\Punchout\Model\ReturnUrl\Validator as ReturnUrlValidator;
 
 /**
  * Class QuoteTransferData
@@ -45,6 +46,11 @@ class QuoteTransferData extends \Magento\Framework\DataObject implements Transfe
     protected $logger;
 
     /**
+     * @var ReturnUrlValidator
+     */
+    private $returnUrlValidator;
+
+    /**
      * QuoteTransferData constructor.
      * @param \Magento\Quote\Api\Data\CartInterface $cart
      * @param CartDataInterfaceFactory $cartDataInterfaceFactory
@@ -52,6 +58,7 @@ class QuoteTransferData extends \Magento\Framework\DataObject implements Transfe
      * @param QuoteDataHandlerInterface $cartItemsHandler
      * @param \Punchout2Go\Punchout\Api\LoggerInterface $logger
      * @param array $data
+     * @param ReturnUrlValidator|null $returnUrlValidator
      * @throws LocalizedException
      */
     public function __construct(
@@ -60,8 +67,11 @@ class QuoteTransferData extends \Magento\Framework\DataObject implements Transfe
         \Punchout2Go\Punchout\Model\Transfer\QuoteDataHandlerInterface $cartHandler,
         \Punchout2Go\Punchout\Model\Transfer\QuoteDataHandlerInterface $cartItemsHandler,
         \Punchout2Go\Punchout\Api\LoggerInterface $logger,
-        array $data = []
+        array $data = [],
+        ?ReturnUrlValidator $returnUrlValidator = null
     ) {
+        $this->returnUrlValidator = $returnUrlValidator
+            ?: \Magento\Framework\App\ObjectManager::getInstance()->get(ReturnUrlValidator::class);
         $this->cart = $cart;
         $this->cartHandler = $cartHandler;
         $this->cartDataInterfaceFactory = $cartDataInterfaceFactory;
@@ -93,6 +103,10 @@ class QuoteTransferData extends \Magento\Framework\DataObject implements Transfe
             throw new LocalizedException(__('Punchout url is not valid'));
         }
         if (!filter_var($this->getData('cart/punchout_return_url'), FILTER_VALIDATE_URL)) {
+            throw new LocalizedException(__('Punchout url is not valid string'));
+        }
+        $returnUrl = (string) $this->getData('cart/punchout_return_url');
+        if (!$this->returnUrlValidator->isUsable($returnUrl, ReturnUrlValidator::CONTEXT_CART_TRANSFER)) {
             throw new LocalizedException(__('Punchout url is not valid string'));
         }
     }

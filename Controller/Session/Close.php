@@ -7,6 +7,7 @@ use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\Controller\ResultFactory;
+use Punchout2Go\Punchout\Model\ReturnUrl\Validator as ReturnUrlValidator;
 
 /**
  * Class Close
@@ -25,6 +26,11 @@ class Close extends Action implements HttpGetActionInterface
     protected $logger;
 
     /**
+     * @var ReturnUrlValidator
+     */
+    private $returnUrlValidator;
+
+    /**
      * Close constructor.
      * @param \Punchout2Go\Punchout\Api\SessionInterface $session
      * @param Context $context
@@ -32,8 +38,11 @@ class Close extends Action implements HttpGetActionInterface
     public function __construct(
         \Punchout2Go\Punchout\Api\SessionInterface $session,
         \Punchout2Go\Punchout\Api\LoggerInterface $logger,
-        Context $context
+        Context $context,
+        ?ReturnUrlValidator $returnUrlValidator = null
     ) {
+        $this->returnUrlValidator = $returnUrlValidator
+            ?: \Magento\Framework\App\ObjectManager::getInstance()->get(ReturnUrlValidator::class);
         $this->logger = $logger;
         $this->punchoutSession = $session;
         parent::__construct($context);
@@ -47,6 +56,9 @@ class Close extends Action implements HttpGetActionInterface
         $this->logger->log("Exit Session");
         $returnUrl = $this->punchoutSession->getReturnUrl();
         $this->punchoutSession->destroySession();
+        if (!$this->returnUrlValidator->isUsable($returnUrl, ReturnUrlValidator::CONTEXT_CLOSE)) {
+            $returnUrl = $this->_url->getUrl('');
+        }
         return $this->resultFactory->create(ResultFactory::TYPE_REDIRECT)
             ->setUrl($returnUrl);
     }
