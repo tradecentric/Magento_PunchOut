@@ -1,7 +1,7 @@
 TradeCentric - PunchOut
 ===========
 ### 3.2.0 (unreleased)
-* CN-1638: Added the Return URL Check (Stores > Configuration > TradeCentric > Punchout > Return URL Check). The return URL must be https on a TradeCentric Gateway domain, under the Gateway return path, or exactly one of the Additional Allowed Hosts. Log Only (the default) records return URLs that fail the check and still uses them; Enforce refuses them at session start, close and cart transfer.
+* CN-1638: Added the Return URL Check (Stores > Configuration > TradeCentric > Punchout > Return URL Check). The return URL must be https on a TradeCentric Gateway domain, under the Gateway return path, or exactly one of the Additional Allowed Hosts. Log Only (the default) records return URLs that fail the check and still uses them; Enforce refuses them at session start, close and cart transfer. The default Gateway domains are the Gateway hostnames: connect., stage-connect., quality-connect. and test-connect. on tradecentric.com and punchout2go.com.
 * CN-1638: A refused PunchOut session start now ends the session already in the browser instead of returning the shopper to it.
 
 ### 3.1.22 (2026-11-12)

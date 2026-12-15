@@ -15,8 +15,14 @@
             </security>
             <return_url>
                 <check_mode>warn</check_mode>
-                <gateway_domains>tradecentric.com
-punchout2go.com</gateway_domains>
+                <gateway_domains>connect.tradecentric.com
+connect.punchout2go.com
+stage-connect.tradecentric.com
+stage-connect.punchout2go.com
+quality-connect.tradecentric.com
+quality-connect.punchout2go.com
+test-connect.tradecentric.com
+test-connect.punchout2go.com</gateway_domains>
                 <additional_hosts></additional_hosts>
             </return_url>
             <site>
