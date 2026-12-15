@@ -220,6 +220,7 @@ class Session extends SessionManager implements SessionInterface
         if ($returnUrl !== ''
             && !$this->returnUrlValidator->isUsable($returnUrl, ReturnUrlValidator::CONTEXT_SESSION_START)
         ) {
+            $this->endCurrentSession();
             throw new SessionException(__('PunchOut session request is invalid.'));
         }
 
@@ -227,6 +228,7 @@ class Session extends SessionManager implements SessionInterface
         $this->logger->log('Running PunchOut Setup', $params);
 
         if (!$this->isValid()) {
+            $this->endCurrentSession();
             throw new SessionException(
                 __('PunchOut session request is invalid.')
             );
@@ -485,7 +487,8 @@ class Session extends SessionManager implements SessionInterface
         if ($this->punchoutSession === null) {
             try {
                 $this->punchoutSession = $this->punchoutQuoteRepository->getByPunchoutId($this->getPunchoutSessionId());
-                $this->punchoutSession->setParams($this->storage->getData('params'));
+                $this->punchoutSession->setParams($this->storage->getData('params'))
+                    ->setReturnUrl($this->getReturnUrl());
             } catch (NoSuchEntityException $e) {
                 $this->punchoutSession = $this->getNewPunchoutSession();
             } catch (\Exception $e) {
@@ -530,6 +533,18 @@ class Session extends SessionManager implements SessionInterface
         );
 
         $this->eventManager->dispatch('punchout_session_ready', ['session' => $container]);
+    }
+
+    /**
+     * Ends the PunchOut session already in this browser, so a refused start can't redirect the shopper back
+     * into it. The PHP session itself is kept, so the refusal message still shows.
+     */
+    private function endCurrentSession(): void
+    {
+        $this->storage->unsetData();
+        $this->logoutCustomer();
+        $this->checkoutSession->clearQuote();
+        $this->cookieManager->deleteCookie('punchout_session_key');
     }
 
     /**

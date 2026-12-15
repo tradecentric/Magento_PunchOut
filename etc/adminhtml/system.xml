@@ -77,7 +77,7 @@
                 </field>
                 <field id="gateway_domains" translate="label comment" type="textarea" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>TradeCentric Gateway Domains</label>
-                    <comment>One per line. An https return URL on one of these domains or any of its subdomains is allowed when its path starts with /gateway/link/return/.</comment>
+                    <comment>One per line. An https return URL on one of these domains or any of its subdomains is allowed when its path starts with /gateway/link/return/. An entry without a dot (such as com) is ignored.</comment>
                 </field>
                 <field id="additional_hosts" translate="label comment" type="textarea" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Additional Allowed Hosts</label>

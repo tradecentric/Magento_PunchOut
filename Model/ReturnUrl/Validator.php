@@ -140,11 +140,18 @@ class Validator
     }
 
     /**
+     * An entry without a dot (such as "com") would match every host under it as a suffix, so it is ignored.
+     *
      * @return string[]
      */
     private function getGatewayDomains(): array
     {
-        return $this->getHostList(self::XML_PATH_GATEWAY_DOMAINS);
+        return array_values(array_filter(
+            $this->getHostList(self::XML_PATH_GATEWAY_DOMAINS),
+            function (string $domain): bool {
+                return strpos($domain, '.') !== false;
+            }
+        ));
     }
 
     /**

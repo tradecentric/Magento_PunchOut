@@ -56,7 +56,9 @@ class Close extends Action implements HttpGetActionInterface
         $this->logger->log("Exit Session");
         $returnUrl = $this->punchoutSession->getReturnUrl();
         $this->punchoutSession->destroySession();
-        if (!$this->returnUrlValidator->isUsable($returnUrl, ReturnUrlValidator::CONTEXT_CLOSE)) {
+        if ($returnUrl === ''
+            || !$this->returnUrlValidator->isUsable($returnUrl, ReturnUrlValidator::CONTEXT_CLOSE)
+        ) {
             $returnUrl = $this->_url->getUrl('');
         }
         return $this->resultFactory->create(ResultFactory::TYPE_REDIRECT)

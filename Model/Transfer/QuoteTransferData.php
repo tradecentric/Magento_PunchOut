@@ -107,7 +107,7 @@ class QuoteTransferData extends \Magento\Framework\DataObject implements Transfe
         }
         $returnUrl = (string) $this->getData('cart/punchout_return_url');
         if (!$this->returnUrlValidator->isUsable($returnUrl, ReturnUrlValidator::CONTEXT_CART_TRANSFER)) {
-            throw new LocalizedException(__('Punchout url is not valid string'));
+            throw new LocalizedException(__('Punchout return URL is not allowed'));
         }
     }
 
