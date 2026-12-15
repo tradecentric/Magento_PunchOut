@@ -504,7 +504,8 @@ class Session extends SessionManager implements SessionInterface
             //->setSameSite('None')
             ->setPath($this->getCookiePath() ?? '/')
             ->setDomain($this->getCookieDomain() ?? '/')
-            ->setSecure(true);
+            ->setSecure(true)
+            ->setHttpOnly(true);
 
         $this->cookieManager->setPublicCookie(
             'punchout_session_key',

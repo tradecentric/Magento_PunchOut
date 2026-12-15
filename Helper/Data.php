@@ -27,6 +27,7 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
     const XML_PATH_RETURN_LINK = 'punchout2go_punchout/display/return_link_enabled';
     const XML_PATH_RETURN_LINK_LABEL = 'punchout2go_punchout/display/return_link_label';
     const XML_PATH_IS_PUNCHOUT_ACTIVE = 'punchout2go_punchout/security/punchout_active';
+    const XML_PATH_IS_TRANSFER_SESSION_CHECK = 'punchout2go_punchout/security/transfer_session_check';
     const XML_PATH_IS_MAINTAIN_QUERY_STRING = 'punchout2go_punchout/system/query_string';
 
     const XML_PATH_IS_MINIMUM_ORDER_AMOUNT_BEHAVIOR_ENABLED = 'punchout2go_punchout/order/enable_minimum_order';
@@ -71,6 +72,21 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
     {
         return $this->scopeConfig->isSetFlag(
             static::XML_PATH_IS_VALIDATE_SESSION,
+            ScopeInterface::SCOPE_STORE,
+            $store
+        );
+    }
+
+    /**
+     * Whether cart transfer is limited to the caller's own PunchOut session.
+     *
+     * @param null $store
+     * @return bool
+     */
+    public function isTransferSessionCheck($store = null)
+    {
+        return $this->scopeConfig->isSetFlag(
+            static::XML_PATH_IS_TRANSFER_SESSION_CHECK,
             ScopeInterface::SCOPE_STORE,
             $store
         );
