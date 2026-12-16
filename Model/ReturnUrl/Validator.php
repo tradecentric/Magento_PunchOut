@@ -48,7 +48,7 @@ class Validator
     }
 
     /**
-     * Applies the configured mode: logs a URL that is not allowed, and refuses it only in enforce mode.
+     * Applies the configured mode: logs a URL that is not allowed, and says whether it may still be used.
      */
     public function isUsable(string $url, string $context): bool
     {
@@ -56,20 +56,38 @@ class Validator
         if ($mode === self::MODE_OFF || $this->isAllowed($url)) {
             return true;
         }
+        $refused = $this->isRefusedInMode($url, $mode);
         $this->logger->warning(
             'PunchOut return URL is not allowed by the Return URL Check settings.',
-            ['context' => $context, 'host' => $this->getHostForLog($url), 'mode' => $mode]
+            ['context' => $context, 'host' => $this->getHostForLog($url), 'mode' => $mode, 'refused' => $refused]
         );
 
-        return $mode !== self::MODE_ENFORCE;
+        return !$refused;
     }
 
     /**
-     * Whether enforce mode would refuse the URL, without logging (for pages rendered on every visit).
+     * Whether the configured mode refuses the URL, without logging (for pages rendered on every visit).
      */
     public function isRefused(string $url): bool
     {
-        return $this->getMode() === self::MODE_ENFORCE && !$this->isAllowed($url);
+        return $this->isRefusedInMode($url, $this->getMode());
+    }
+
+    /**
+     * Enforce refuses every URL that is not allowed. Log Only refuses only those that are not https.
+     */
+    private function isRefusedInMode(string $url, string $mode): bool
+    {
+        if ($mode === self::MODE_OFF || $this->isAllowed($url)) {
+            return false;
+        }
+
+        return $mode === self::MODE_ENFORCE || !$this->isHttps($url);
+    }
+
+    private function isHttps(string $url): bool
+    {
+        return stripos($url, 'https://') === 0;
     }
 
     public function isAllowed(string $url): bool
@@ -90,7 +108,7 @@ class Validator
      */
     private function parseHttpsUrl(string $url): ?array
     {
-        if (stripos($url, 'https://') !== 0 || preg_match('/[\s\\\\\x00-\x1F\x7F]/', $url)) {
+        if (!$this->isHttps($url) || preg_match('/[\s\\\\\x00-\x1F\x7F]/', $url)) {
             return null;
         }
         $parts = parse_url($url);

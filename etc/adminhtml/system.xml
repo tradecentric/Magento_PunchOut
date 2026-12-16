@@ -78,7 +78,7 @@
                 <field id="check_mode" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Return URL Check</label>
                     <source_model>Punchout2Go\Punchout\Model\Config\Source\ReturnUrlCheckMode</source_model>
-                    <comment>Checks the URL the store returns the shopper and cart to. Log Only records return URLs that are not allowed and still uses them. Enforce refuses them: the session does not start, the cart is not transferred, and closing the session goes to the store home page.</comment>
+                    <comment>Checks the URL the store returns the shopper and cart to. Log Only records return URLs that are not allowed and still uses them, except URLs that are not https, which are refused. Enforce refuses every return URL that is not allowed: the session does not start, the cart is not transferred, and closing the session goes to the store home page.</comment>
                 </field>
                 <field id="gateway_domains" translate="label comment" type="textarea" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>TradeCentric Gateway Domains</label>
