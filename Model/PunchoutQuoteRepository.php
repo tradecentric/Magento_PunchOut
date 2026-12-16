@@ -83,7 +83,7 @@ class PunchoutQuoteRepository implements PunchoutQuoteRepositoryInterface
     public function getByQuoteId(int $quoteId): PunchoutQuoteInterface
     {
         if (isset($this->instancesQId[$quoteId])) {
-            return $this->instances[$quoteId];
+            return $this->instancesQId[$quoteId];
         }
         /** @var \Punchout2Go\Punchout\Api\Data\PunchoutQuoteInterface $entity */
         $entity = $this->factory->create();
