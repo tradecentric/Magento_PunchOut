@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ea61752ee20d0c7008cb56409e35d793",
+    "content-hash": "7492233b7e22b34f97d220dfab04adcb",
     "packages": [
         {
             "name": "tradecentric/module-version",

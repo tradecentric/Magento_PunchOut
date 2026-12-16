@@ -14,6 +14,18 @@
                 <punchout_validate_session_url>https://connect.punchout2go.com/gateway/link/session/id/{pos}</punchout_validate_session_url>
                 <transfer_session_check>1</transfer_session_check>
             </security>
+            <return_url>
+                <check_mode>warn</check_mode>
+                <gateway_domains>connect.tradecentric.com
+connect.punchout2go.com
+stage-connect.tradecentric.com
+stage-connect.punchout2go.com
+quality-connect.tradecentric.com
+quality-connect.punchout2go.com
+test-connect.tradecentric.com
+test-connect.punchout2go.com</gateway_domains>
+                <additional_hosts></additional_hosts>
+            </return_url>
             <site>
                 <punchout_only>0</punchout_only>
 <!--                <punchout_only_http_status_code>403</punchout_only_http_status_code>  -->

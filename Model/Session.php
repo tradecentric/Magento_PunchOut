@@ -29,6 +29,7 @@ use Punchout2Go\Punchout\Api\PunchoutQuoteRepositoryInterface;
 use Punchout2Go\Punchout\Api\SessionContainerInterface;
 use Punchout2Go\Punchout\Api\SessionContainerInterfaceFactory;
 use Punchout2Go\Punchout\Api\SessionInterface;
+use Punchout2Go\Punchout\Model\ReturnUrl\Validator as ReturnUrlValidator;
 use Punchout2Go\Punchout\Model\System\Config\Source\Login;
 
 /**
@@ -100,6 +101,11 @@ class Session extends SessionManager implements SessionInterface
     protected $punchoutQuoteInterfaceFactory;
 
     /**
+     * @var ReturnUrlValidator
+     */
+    private $returnUrlValidator;
+
+    /**
      * @var PunchoutQuoteInterface|null
      */
     protected $punchoutSession = null;
@@ -136,6 +142,7 @@ class Session extends SessionManager implements SessionInterface
      * @param PunchoutQuoteRepositoryInterface $punchoutQuoteRepository
      * @param PunchoutQuoteInterfaceFactory $punchoutQuoteInterfaceFactory
      * @param SessionStartChecker|null $sessionStartChecker
+     * @param ReturnUrlValidator|null $returnUrlValidator
      * @throws \Magento\Framework\Exception\SessionException
      */
     public function __construct(
@@ -164,8 +171,11 @@ class Session extends SessionManager implements SessionInterface
         CustomerInterfaceFactory $customerDataFactory,
         PunchoutQuoteRepositoryInterface $punchoutQuoteRepository,
         PunchoutQuoteInterfaceFactory $punchoutQuoteInterfaceFactory,
-        ?SessionStartChecker $sessionStartChecker = null
+        ?SessionStartChecker $sessionStartChecker = null,
+        ?ReturnUrlValidator $returnUrlValidator = null
     ) {
+        $this->returnUrlValidator = $returnUrlValidator
+            ?: \Magento\Framework\App\ObjectManager::getInstance()->get(ReturnUrlValidator::class);
         $this->logger = $logger;
         $this->preLoginCollector = $preLoginCollector;
         $this->postLoginCollector = $postLoginCollector;
@@ -206,10 +216,19 @@ class Session extends SessionManager implements SessionInterface
             throw new LocalizedException(__('PunchOut is not active at this scope.'));
         }
 
+        $returnUrl = (string) ($params[static::RETURN_URL] ?? '');
+        if ($returnUrl !== ''
+            && !$this->returnUrlValidator->isUsable($returnUrl, ReturnUrlValidator::CONTEXT_SESSION_START)
+        ) {
+            $this->endCurrentSession();
+            throw new SessionException(__('PunchOut session request is invalid.'));
+        }
+
         $this->storage->setData($params);
         $this->logger->log('Running PunchOut Setup', $params);
 
         if (!$this->isValid()) {
+            $this->endCurrentSession();
             throw new SessionException(
                 __('PunchOut session request is invalid.')
             );
@@ -468,7 +487,8 @@ class Session extends SessionManager implements SessionInterface
         if ($this->punchoutSession === null) {
             try {
                 $this->punchoutSession = $this->punchoutQuoteRepository->getByPunchoutId($this->getPunchoutSessionId());
-                $this->punchoutSession->setParams($this->storage->getData('params'));
+                $this->punchoutSession->setParams($this->storage->getData('params'))
+                    ->setReturnUrl($this->getReturnUrl());
             } catch (NoSuchEntityException $e) {
                 $this->punchoutSession = $this->getNewPunchoutSession();
             } catch (\Exception $e) {
@@ -514,6 +534,18 @@ class Session extends SessionManager implements SessionInterface
         );
 
         $this->eventManager->dispatch('punchout_session_ready', ['session' => $container]);
+    }
+
+    /**
+     * Ends the PunchOut session already in this browser, so a refused start can't redirect the shopper back
+     * into it. The PHP session itself is kept, so the refusal message still shows.
+     */
+    private function endCurrentSession(): void
+    {
+        $this->storage->unsetData();
+        $this->logoutCustomer();
+        $this->checkoutSession->clearQuote();
+        $this->cookieManager->deleteCookie('punchout_session_key');
     }
 
     /**
