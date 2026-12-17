@@ -29,6 +29,11 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
     const XML_PATH_IS_PUNCHOUT_ACTIVE = 'punchout2go_punchout/security/punchout_active';
     const XML_PATH_IS_TRANSFER_SESSION_CHECK = 'punchout2go_punchout/security/transfer_session_check';
     const XML_PATH_IS_MAINTAIN_QUERY_STRING = 'punchout2go_punchout/system/query_string';
+    /**
+     * Magento_PurchaseOrder's Allow Reorder setting. Read by path, so this module does not depend on that one; it is
+     * unset (off) when Magento_PurchaseOrder is not installed.
+     */
+    const XML_PATH_PURCHASE_ORDER_ALLOW_REORDER = 'punchout2go_purchaseorder/orders/allow_reorder';
 
     const XML_PATH_IS_MINIMUM_ORDER_AMOUNT_BEHAVIOR_ENABLED = 'punchout2go_punchout/order/enable_minimum_order';
 
@@ -72,6 +77,22 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
     {
         return $this->scopeConfig->isSetFlag(
             static::XML_PATH_IS_VALIDATE_SESSION,
+            ScopeInterface::SCOPE_STORE,
+            $store
+        );
+    }
+
+    /**
+     * Whether a cart that was already ordered may be ordered again, as Magento_PurchaseOrder's Allow Reorder setting
+     * says. Edit and inspect follow it, so a cart they reopen is one a purchase order could still order.
+     *
+     * @param null $store
+     * @return bool
+     */
+    public function isReorderAllowed($store = null): bool
+    {
+        return $this->scopeConfig->isSetFlag(
+            static::XML_PATH_PURCHASE_ORDER_ALLOW_REORDER,
             ScopeInterface::SCOPE_STORE,
             $store
         );
@@ -336,14 +357,32 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
     }
 
     /**
+     * The quote id of a "{quote_id}/{item_id}" cart line reference. Parse references here only, so a change to their
+     * format is made in one place.
+     *
+     * @param string $lineId
+     * @return int the quote id, or 0 when the value is not a cart line reference with both ids above 0
+     */
+    public function getQuoteIdFromReference(string $lineId): int
+    {
+        if (!$this->isQuoteItemReference($lineId)) {
+            return 0;
+        }
+        [$quoteId, $itemId] = array_map('intval', $this->getQuoteItemIdInfo(trim($lineId)));
+        return $quoteId > 0 && $itemId > 0 ? $quoteId : 0;
+    }
+
+    /**
      * Whether an inbound item is the procurement system's selected (Level 2 / catalog) item.
      *
-     * @param array $item
+     * @param mixed $item
      * @return bool
      */
-    public function isSelectedItem(array $item): bool
+    public function isSelectedItem($item): bool
     {
-        return strtolower(trim((string) ($item['type'] ?? ''))) === 'in';
+        return is_array($item)
+            && is_string($item['type'] ?? null)
+            && strtolower(trim($item['type'])) === 'in';
     }
 
     /**

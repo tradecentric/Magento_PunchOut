@@ -29,6 +29,7 @@ use Punchout2Go\Punchout\Api\PunchoutQuoteRepositoryInterface;
 use Punchout2Go\Punchout\Api\SessionContainerInterface;
 use Punchout2Go\Punchout\Api\SessionContainerInterfaceFactory;
 use Punchout2Go\Punchout\Api\SessionInterface;
+use Punchout2Go\Punchout\Model\QuoteAccess\Guard as QuoteAccessGuard;
 use Punchout2Go\Punchout\Model\ReturnUrl\Validator as ReturnUrlValidator;
 use Punchout2Go\Punchout\Model\System\Config\Source\Login;
 
@@ -106,9 +107,21 @@ class Session extends SessionManager implements SessionInterface
     private $returnUrlValidator;
 
     /**
+     * @var QuoteAccessGuard
+     */
+    private $quoteAccessGuard;
+
+    /**
      * @var PunchoutQuoteInterface|null
      */
     protected $punchoutSession = null;
+
+    /**
+     * Whether $punchoutSession was loaded from an existing punchout_quote row, rather than created for a new session id.
+     *
+     * @var bool
+     */
+    private $isStoredPunchoutSession = false;
 
     /**
      * @var Session\SessionEditStatus
@@ -143,6 +156,7 @@ class Session extends SessionManager implements SessionInterface
      * @param PunchoutQuoteInterfaceFactory $punchoutQuoteInterfaceFactory
      * @param SessionStartChecker|null $sessionStartChecker
      * @param ReturnUrlValidator|null $returnUrlValidator
+     * @param QuoteAccessGuard|null $quoteAccessGuard
      * @throws \Magento\Framework\Exception\SessionException
      */
     public function __construct(
@@ -172,10 +186,13 @@ class Session extends SessionManager implements SessionInterface
         PunchoutQuoteRepositoryInterface $punchoutQuoteRepository,
         PunchoutQuoteInterfaceFactory $punchoutQuoteInterfaceFactory,
         ?SessionStartChecker $sessionStartChecker = null,
-        ?ReturnUrlValidator $returnUrlValidator = null
+        ?ReturnUrlValidator $returnUrlValidator = null,
+        ?QuoteAccessGuard $quoteAccessGuard = null
     ) {
         $this->returnUrlValidator = $returnUrlValidator
             ?: \Magento\Framework\App\ObjectManager::getInstance()->get(ReturnUrlValidator::class);
+        $this->quoteAccessGuard = $quoteAccessGuard
+            ?: \Magento\Framework\App\ObjectManager::getInstance()->get(QuoteAccessGuard::class);
         $this->logger = $logger;
         $this->preLoginCollector = $preLoginCollector;
         $this->postLoginCollector = $postLoginCollector;
@@ -234,9 +251,24 @@ class Session extends SessionManager implements SessionInterface
             );
         }
 
+        // A session id that already started may only start again with the same operation and buyer. Checked before
+        // anything logs the shopper in or touches a cart.
+        $punchoutQuote = $this->getPunchoutQuote();
+        $storedParams = null;
+        if ($this->isStoredPunchoutSession) {
+            $storedParams = $punchoutQuote->getParams();
+            if (!$this->quoteAccessGuard->isRestartAllowed($storedParams, $this->getParams())) {
+                $this->endCurrentSession();
+                throw new SessionException(__('PunchOut session request is invalid.'));
+            }
+            // This start is handled with its own request data. The stored row keeps the data it was first saved
+            // with: it is put back before the row is saved below.
+            $punchoutQuote->setParams($this->getParams());
+        }
+
         // Build container with a fresh customer DataModel.
         $container = $this->containerFactory->create([
-           'session' => $this->getPunchoutQuote(),
+           'session' => $punchoutQuote,
            'quote' => $this->checkoutSession->getQuote(),
            'customer' => $this->customerDataFactory->create(),
         ]);
@@ -255,8 +287,14 @@ class Session extends SessionManager implements SessionInterface
             $this->logger->log('Anonymous session: skipping customer login');
         }
 
-        // Resolve THIS sid's quote from punchout_quote.quote_id, not from checkoutSession.
-        $quote = $this->initQuote();
+        // Resolve THIS sid's quote from punchout_quote.quote_id, not from checkoutSession. A cart that can't be
+        // opened ends the session that was just started, so the shopper is not left logged in.
+        try {
+            $quote = $this->initQuote();
+        } catch (LocalizedException $e) {
+            $this->endCurrentSession();
+            throw $e;
+        }
         $container->setQuote($quote);
 
         if ($this->getOperation() !== 'inspect') {
@@ -281,14 +319,21 @@ class Session extends SessionManager implements SessionInterface
         if (!$existingBound) {
             $punchoutQuote->setQuoteId((int) $quote->getId());
         } elseif ($existingBound !== (int) $quote->getId()) {
-            throw new SessionException(__(
-                'Punchout session %1 is bound to quote %2 but tried to switch to quote %3',
-                $punchoutQuote->getPunchoutSessionId(),
+            $this->logger->log(sprintf(
+                'PunchOut session is bound to quote %d but tried to switch to quote %d',
                 $existingBound,
                 $quote->getId()
             ));
+            $this->endCurrentSession();
+            throw new SessionException(__(QuoteAccessGuard::REFUSAL_MESSAGE));
+        }
+        if ($storedParams !== null) {
+            $punchoutQuote->setParams($storedParams);
         }
         $this->punchoutQuoteRepository->save($punchoutQuote);
+        if ($storedParams !== null) {
+            $punchoutQuote->setParams($this->getParams());
+        }
         $this->logger->log('Collect Totals, cart save Complete');
 
         $this->sessionPostStart($container);
@@ -301,73 +346,44 @@ class Session extends SessionManager implements SessionInterface
      */
     private function initQuote(): CartInterface
     {
-        $punchoutQuote = $this->getPunchoutQuote();
-        $boundQuoteId  = (int) $punchoutQuote->getQuoteId();
-        $operation     = $this->getOperation();
+        $boundQuoteId = (int) $this->getPunchoutQuote()->getQuoteId();
+        $operation    = QuoteAccessGuard::normalizeOperation($this->getOperation());
+        $anonymous    = $this->isAnonymousSession();
+        $customerId   = $anonymous ? 0 : (int) $this->customerSession->getCustomerId();
 
-        if (!in_array($operation, ['edit', 'inspect'], true)) {
-            $operation = 'create';
+        if ($operation !== QuoteAccessGuard::OPERATION_CREATE) {
+            // Anonymous sessions follow the same model, with guest carts instead of the customer's.
+            $quoteId = $this->resolveEditTargetQuoteId($boundQuoteId, $operation, $anonymous ? null : $customerId);
+            return $anonymous ? $this->loadGuestQuote($quoteId) : $this->loadAndActivate($quoteId, $customerId);
         }
 
-        // Anonymous sessions follow the same model but without customer scoping.
-        if ($this->isAnonymousSession()) {
-            return $this->initAnonymousQuote($boundQuoteId, $operation);
+        if ($boundQuoteId) {
+            $this->logger->log(sprintf('create for already-bound sid; reusing quote %d', $boundQuoteId));
+            return $anonymous ? $this->loadGuestQuote($boundQuoteId) : $this->loadAndActivate($boundQuoteId, $customerId);
         }
+        return $anonymous ? $this->mintFreshGuestQuote() : $this->mintFreshQuoteForCustomer($customerId);
+    }
 
-        $customerId = (int) $this->customerSession->getCustomerId();
-
-        if ($operation === 'create') {
-            if ($boundQuoteId) {
-                $this->logger->log(sprintf('create for already-bound sid; reusing quote %d', $boundQuoteId));
-                return $this->loadAndActivate($boundQuoteId, $customerId);
-            }
-            return $this->mintFreshQuoteForCustomer($customerId);
-        }
-
-        // edit / inspect: every setuprequest carries its own pos/sid, so the
-        // bound-quote lookup above only hits on a retry of the same edit. On
-        // the first edit, derive the target quote_id from the inbound items'
-        // secondaryId ("{quote_id}/{item_id}"). The back-write gate in
-        // startSession() then binds this new sid → that quote_id for retries.
-        if (!$boundQuoteId) {
-            $boundQuoteId = $this->extractTargetQuoteIdFromPayload();
-            if (!$boundQuoteId) {
-                throw new SessionException(__(
-                    'Edit/inspect arrived with no resolvable target quote (no secondaryId on inbound items).'
-                ));
-            }
-        }
-        return $this->loadAndActivate($boundQuoteId, $customerId);
+    /**
+     * Every setup request carries its own session id, so a session is bound to a quote only on a retry of the same
+     * edit or inspect. Otherwise the target comes from the cart lines' "{quote_id}/{item_id}" references, and
+     * startSession() binds the session to it for retries. Either way the guard checks it.
+     *
+     * @param int $boundQuoteId
+     * @param string $operation edit or inspect
+     * @param int|null $customerId null for an anonymous session
+     * @return int
+     * @throws SessionException
+     */
+    private function resolveEditTargetQuoteId(int $boundQuoteId, string $operation, ?int $customerId): int
+    {
+        $candidates = $boundQuoteId ? [$boundQuoteId] : $this->extractTargetQuoteIdsFromPayload();
+        return $this->quoteAccessGuard->resolveEditTarget($candidates, $operation, $customerId, $this->getParams());
     }
 
     private function isAnonymousSession(): bool
     {
         return $this->helper->getCustomerSessionType() === Login::LOGIN_ANONYMOUS;
-    }
-
-    /**
-     * @throws NoSuchEntityException
-     * @throws SessionException
-     */
-    private function initAnonymousQuote(int $boundQuoteId, string $operation): CartInterface
-    {
-        if ($operation === 'create') {
-            if ($boundQuoteId) {
-                $this->logger->log(sprintf('anonymous create for already-bound sid; reusing guest quote %d', $boundQuoteId));
-                return $this->loadGuestQuote($boundQuoteId);
-            }
-            return $this->mintFreshGuestQuote();
-        }
-
-        if (!$boundQuoteId) {
-            $boundQuoteId = $this->extractTargetQuoteIdFromPayload();
-            if (!$boundQuoteId) {
-                throw new SessionException(__(
-                    'Anonymous edit/inspect arrived with no resolvable target quote (no secondaryId on inbound items).'
-                ));
-            }
-        }
-        return $this->loadGuestQuote($boundQuoteId);
     }
 
     /**
@@ -389,10 +405,7 @@ class Session extends SessionManager implements SessionInterface
         // Symmetric with loadAndActivate(): validate ownership before activation.
         $quote = $this->cartRepository->get($quoteId); // works on inactive quotes
         if ((int) $quote->getCustomerId() !== 0) {
-            throw new SessionException(__(
-                'Anonymous session cannot target customer-bound quote %1.',
-                $quoteId
-            ));
+            throw new SessionException(__(QuoteAccessGuard::REFUSAL_MESSAGE));
         }
         if (!$quote->getIsActive()) {
             $quote->setIsActive(true);
@@ -401,29 +414,26 @@ class Session extends SessionManager implements SessionInterface
     }
 
     /**
-     * Inspect the inbound payload's items and return the first quote_id
-     * referenced via secondaryId ("{quote_id}/{item_id}"). Returns 0 if no
-     * item carries a parseable secondaryId.
+     * The distinct quote ids the inbound cart lines reference through their secondaryId ("{quote_id}/{item_id}"), in
+     * the order the request names them. Selected (type "in") items and secondaryIds that are not such a reference,
+     * such as a catalog's aux id, are skipped.
+     *
+     * @return int[]
      */
-    private function extractTargetQuoteIdFromPayload(): int
+    private function extractTargetQuoteIdsFromPayload(): array
     {
+        $quoteIds = [];
         $items = (array) $this->storage->getData('params/body/items');
         foreach ($items as $item) {
-            // Selected (type "in") items carry the catalog's aux id, not a quote reference.
-            if ($this->helper->isSelectedItem($item)) {
+            if (!is_array($item) || $this->helper->isSelectedItem($item)) {
                 continue;
             }
-            $secondaryId = (string) ($item['secondaryId'] ?? '');
-            if (!$this->helper->isQuoteItemReference($secondaryId)) {
-                continue;
-            }
-            $parts = $this->helper->getQuoteItemIdInfo($secondaryId);
-            $quoteId = isset($parts[0]) ? (int) $parts[0] : 0;
+            $quoteId = $this->helper->getQuoteIdFromReference((string) ($item['secondaryId'] ?? ''));
             if ($quoteId > 0) {
-                return $quoteId;
+                $quoteIds[$quoteId] = $quoteId;
             }
         }
-        return 0;
+        return array_values($quoteIds);
     }
 
     /**
@@ -449,11 +459,7 @@ class Session extends SessionManager implements SessionInterface
         // Load and validate ownership before any persisted state changes.
         $quote = $this->cartRepository->get($quoteId); // works on inactive quotes
         if ((int) $quote->getCustomerId() !== $customerId) {
-            throw new SessionException(__(
-                'Target quote %1 does not belong to customer %2.',
-                $quoteId,
-                $customerId
-            ));
+            throw new SessionException(__(QuoteAccessGuard::REFUSAL_MESSAGE));
         }
         $this->deactivateOtherActiveQuotes($customerId, $quoteId);
         if (!$quote->getIsActive()) {
@@ -487,8 +493,10 @@ class Session extends SessionManager implements SessionInterface
         if ($this->punchoutSession === null) {
             try {
                 $this->punchoutSession = $this->punchoutQuoteRepository->getByPunchoutId($this->getPunchoutSessionId());
-                $this->punchoutSession->setParams($this->storage->getData('params'))
-                    ->setReturnUrl($this->getReturnUrl());
+                // The stored params stay as the session id first started (startSession() restores them before it
+                // saves the row). Only the return URL is updated, so the cart transfer checks see the URL in use.
+                $this->punchoutSession->setReturnUrl($this->getReturnUrl());
+                $this->isStoredPunchoutSession = true;
             } catch (NoSuchEntityException $e) {
                 $this->punchoutSession = $this->getNewPunchoutSession();
             } catch (\Exception $e) {

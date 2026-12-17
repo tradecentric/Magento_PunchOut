@@ -1,5 +1,11 @@
 TradeCentric - PunchOut
 ===========
+### 3.3.0 (unreleased)
+* CN-1634: Edit and inspect sessions open a cart only if a PunchOut create session in the same website created it, it belongs to the session's shopper (a guest cart for anonymous sessions, the customer's own cart otherwise), and no order has been placed from it. Magento_PurchaseOrder removes the lines a purchase order does not name, so a cart counts as ordered once any order is placed from it. An ordered cart opens again only where Magento_PurchaseOrder's Allow Reorder is on for the cart's store view. Edit always reopens the original cart. The cart lines must all reference the same cart. A refused edit or inspect ends the PunchOut session it started. Refusals show one generic message, and the reason is logged.
+* CN-1634: When the PunchOut session that created a cart has a cXML From credential, edit and inspect open it only for a request with the same From credential (domain and identity, case-insensitive). Carts whose session had none (such as OCI) still open, and this is logged.
+* CN-1634: A PunchOut session id that starts again is refused if it starts with a different operation or, when its first start had a cXML From credential, a different one. The stored session data keeps what the first start saved; the new start's cart lines, address and contact are still applied.
+* CN-1634: Fixed PunchoutQuoteRepository::getByQuoteId() returning the wrong cached entry.
+
 ### 3.2.0 (unreleased)
 * CN-1638: Added the Return URL Check (Stores > Configuration > TradeCentric > Punchout > Return URL Check). The return URL must be https on a TradeCentric Gateway domain, under the Gateway return path, or exactly one of the Additional Allowed Hosts. Log Only (the default) records return URLs that fail the check and still uses them, except URLs that are not https, which are refused; Enforce refuses every URL that fails the check. Refusals apply at session start, close and cart transfer. The default Gateway domains are the Gateway hostnames: connect., stage-connect., quality-connect. and test-connect. on tradecentric.com and punchout2go.com.
 * CN-1638: A refused PunchOut session start now ends the session already in the browser instead of returning the shopper to it.

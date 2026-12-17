@@ -35,7 +35,8 @@ class ItemData implements DataExtractorInterface
             return [];
         }
         $result = ['items' => []];
-        $isEdit = in_array($params['operation'] ?? '', ['edit', 'inspect'], true);
+        // Inspect never reaches this: Session skips the post-login collectors on inspect.
+        $isEdit = ($params['operation'] ?? '') === 'edit';
 
         foreach ((array) $params["body"]['items'] as $item) {
             if (!isset($item['primaryId'])) {
