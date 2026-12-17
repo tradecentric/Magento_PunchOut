@@ -162,7 +162,7 @@ class GuardTest extends TestCase
                 null,
                 Guard::REASON_OTHER_WEBSITE,
             ],
-            'cart ordered in full, Allow Reorder off' => [
+            'ordered cart, Allow Reorder off' => [
                 static function (self $test): void {
                     $test->addPunchoutCart(10, 0);
                     $test->ordered = [10];
@@ -180,7 +180,7 @@ class GuardTest extends TestCase
         $this->assertSame(10, $this->guard->resolveEditTarget([10], 'edit', null, $this->buyer('acme')));
     }
 
-    public function testOpensACartOrderedInFullWhereAllowReorderIsOnForTheCartsStoreView(): void
+    public function testOpensAnOrderedCartWhereAllowReorderIsOnForTheCartsStoreView(): void
     {
         $this->addPunchoutCart(10, 0, 2);
         $this->ordered = [10];

@@ -77,7 +77,7 @@ class QuoteLookupTest extends TestCase
         $this->assertSame([10 => ['operation' => 'create', 'n' => 2]], $this->lookup->getCreateParams([10]));
     }
 
-    public function testGetOrderedQuoteIdsCountsOnlyCartsOrderedInFull(): void
+    public function testGetOrderedQuoteIdsCountsCartsWhoseRemainingLinesWereAllOrdered(): void
     {
         // Lines: cart 10 has 100 and 101, cart 11 has 110 and 111, cart 12 has 120. Cart 13 has no lines.
         $this->connection->method('fetchAll')->willReturn([

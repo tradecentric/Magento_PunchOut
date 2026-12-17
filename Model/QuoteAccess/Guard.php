@@ -16,7 +16,7 @@ use Punchout2Go\Punchout\Helper\Data as DataHelper;
  * - Edit and inspect take the cart from the "{quote_id}/{item_id}" references on the request's cart lines, which
  *   must all name the same cart. It opens only if a PunchOut create session in the same website created it, it
  *   belongs to the session's shopper (a guest cart for an anonymous session, the customer's own cart otherwise), it
- *   was not ordered in full (unless Magento_PurchaseOrder's Allow Reorder is on for the cart's store view), and the
+ *   has not been ordered (unless Magento_PurchaseOrder's Allow Reorder is on for the cart's store view), and the
  *   request comes from the buyer organisation whose session created it (when that session has a From credential).
  *
  * The checks are always on, as in Magento_PurchaseOrder. Refusals give the shopper one generic message that names no
@@ -186,7 +186,7 @@ class Guard
     /**
      * @param array|null $quote the quote's store and customer, or null when it does not exist
      * @param bool $createdByPunchout
-     * @param bool $ordered whether the cart was ordered in full, where Allow Reorder is off
+     * @param bool $ordered whether the cart was ordered, where Allow Reorder is off
      * @param int|null $websiteId the current website
      * @param int|null $customerId the session's customer; null for an anonymous session
      * @return string|null the reason the cart is refused, or null when these checks pass

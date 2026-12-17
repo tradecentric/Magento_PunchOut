@@ -96,12 +96,12 @@ class QuoteLookup
     }
 
     /**
-     * A cart counts as ordered when every one of its lines has an order item placed from it. A cart ordered only in
-     * part, for example by one purchase order of several, still opens. A cart with no lines counts as ordered when an
-     * order was placed from it.
+     * A cart counts as ordered when every one of its remaining lines has an order item placed from it, or, when it
+     * has no lines, when an order was placed from it. Magento_PurchaseOrder removes the lines a purchase order does
+     * not name when it places the order, so in practice a cart counts as ordered once any order is placed from it.
      *
      * @param int[] $quoteIds
-     * @return int[] the quotes that were ordered in full
+     * @return int[] the quotes that were ordered
      */
     public function getOrderedQuoteIds(array $quoteIds): array
     {
