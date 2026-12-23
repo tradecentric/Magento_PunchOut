@@ -37,12 +37,27 @@ class RemoteInfoHandler
     /**
      * @param $validateSessionUrl
      * @return mixed[]
+     * @throws LocalizedException when the lookup fails or returns something unexpected
      */
     public function getRemoteSession($validateSessionUrl)
     {
         $curl = $this->curlFactory->create();
         $curl->post($validateSessionUrl, []);
 
-        return (array) $this->jsonSerializer->unserialize($curl->getBody());
+        // CN-1635: reject a failed or malformed lookup cleanly instead of erroring later.
+        if ((int) $curl->getStatus() !== 200) {
+            throw new LocalizedException(
+                __('PunchOut session lookup failed with HTTP status %1.', $curl->getStatus())
+            );
+        }
+        try {
+            $result = $this->jsonSerializer->unserialize($curl->getBody());
+        } catch (\InvalidArgumentException $e) {
+            throw new LocalizedException(__('PunchOut session lookup returned an invalid response.'));
+        }
+        if (!is_array($result)) {
+            throw new LocalizedException(__('PunchOut session lookup returned an invalid response.'));
+        }
+        return $result;
     }
 }
